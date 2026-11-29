@@ -1,21 +1,22 @@
-
 # MovieLens to TMDB Mapping Report
 
 ## Dataset
 
-MovieLens Latest Small (September 2018)
-Source: GroupLens Research
-
-Input file: links.csv
+- Dataset: MovieLens Latest Small (September 2018)
+- Source: GroupLens Research
+- Input file: `data/raw/ml-latest-small/links.csv`
 
 ## Results
 
-Total movies: 9742
-Valid mappings: 9732
-Rejected mappings: 10
-Coverage: 99.90%
+| Metric | Result |
+|---|---:|
+| Total movies | 9,742 |
+| Valid mappings | 9,732 |
+| Rejected mappings | 10 |
+| Coverage | 99.90% |
 
-Rejection reasons:
+### Rejection Reasons
+
 - Missing TMDB IDs: 8
 - Invalid IDs: 0
 - TMDB collision rows: 2
@@ -29,16 +30,21 @@ Both mappings are excluded to avoid ambiguous matches.
 
 ## Output Files
 
-validated_mapping.csv:
+All generated files are stored in `data/processed/`.
+
+### validated_mapping.csv
+
 - movieId: positive integer, unique
 - tmdbId: positive integer, unique
 
-rejected_mapping.csv:
+### rejected_mapping.csv
+
 - movieId
 - tmdbId
 - reason
 
-mapping_report.json:
+### mapping_report.json
+
 - Total, accepted, and rejected rows
 - Coverage percentage
 - Rejection reasons
@@ -47,29 +53,32 @@ The accepted mapping is sorted by movieId.
 
 ## Reproduce
 
-Place links.csv in the data folder.
+Place the original links.csv file in `data/raw/ml-latest-small/`.
 
-Run:
-python3 scripts/export_movielens_mapping.py
+From the repository root, run:
 
-Run tests:
-python3 -m unittest discover -s tests -v
+`python scripts/export_movielens_mapping.py`
+
+Run the mapping tests:
+
+`python -m unittest discover -s tests -p "test_movielens_mapping.py" -v`
 
 ## Validation
 
-The script checks missing and invalid IDs,
-duplicate MovieLens IDs, and TMDB collisions.
+The script checks missing and invalid IDs, duplicate MovieLens IDs, and TMDB collisions.
 
-Accepted mappings have unique movieId and tmdbId values.
-Results are sorted for consistent output.
+Duplicate and collision detection considers valid identifiers across all input rows, including partially invalid mappings.
 
-The validation tests cover normal inputs,
-invalid inputs, collisions, empty data,
-missing columns, and repeatability.
+Accepted mappings have unique movieId and tmdbId values. Results are sorted for consistent output.
+
+All 11 automated mapping tests passed, including two additional regression tests covering duplicate identifiers in partially invalid rows.
+
+The updated validation preserves the original mapping coverage of 99.90%.
 
 ## Notes
 
-The export provides a clean mapping for future graph imports.
-It does not verify live TMDB API availability.
+The export provides a validated one-to-one mapping for the CineLink Neo4j graph import.
 
-Raw MovieLens data is not included in the GitHub submission.
+It does not verify live TMDB API availability or movie metadata accuracy.
+
+Raw MovieLens data and generated mapping exports should not be committed to GitHub.

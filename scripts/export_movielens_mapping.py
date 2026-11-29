@@ -5,8 +5,8 @@ from collections import Counter
 
 # File paths
 BASE = Path(__file__).resolve().parent.parent
-INPUT = BASE / "data" / "links.csv"
-OUTPUT = BASE / "output"
+INPUT = BASE / "data" / "raw" / "ml-latest-small" / "links.csv"
+OUTPUT = BASE / "data" / "processed"
 
 
 def valid_id(value):
@@ -15,7 +15,7 @@ def valid_id(value):
 
 
 def export_mapping():
-    OUTPUT.mkdir(exist_ok=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
 
     with open(INPUT, "r", newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
@@ -40,9 +40,18 @@ def export_mapping():
         else:
             valid_rows.append((int(movie_id), int(tmdb_id)))
 
-    # Count IDs to find duplicates and collisions
-    movie_counts = Counter(row[0] for row in valid_rows)
-    tmdb_counts = Counter(row[1] for row in valid_rows)
+      # Count IDs to find duplicates and collisions
+    movie_counts = Counter(
+        int(row["movieId"])
+        for row in rows
+        if valid_id(row["movieId"])
+    )
+
+    tmdb_counts = Counter(
+        int(row["tmdbId"])
+        for row in rows
+        if valid_id(row["tmdbId"])
+    )
 
     accepted = []
 

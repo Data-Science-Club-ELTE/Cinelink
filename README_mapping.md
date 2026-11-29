@@ -1,34 +1,37 @@
-
 # MovieLens to TMDB Mapping Export
 
 ## Description
 
-This script creates a clean one-to-one mapping between
-MovieLens movie IDs and TMDB IDs.
+This script creates a clean one-to-one mapping between MovieLens movie IDs and TMDB IDs for the CineLink recommendation system.
 
-Dataset: MovieLens Latest Small (September 2018)
+Dataset: MovieLens Latest Small (September 2018).
 
 ## Validation
 
 The script:
+
 - Removes missing and invalid IDs.
 - Excludes duplicate MovieLens IDs.
 - Excludes conflicting TMDB IDs.
-- Sorts the accepted mappings.
+- Detects duplicate identifiers across all input rows, including partially invalid mappings.
+- Sorts accepted mappings for reproducibility.
 - Creates a report with coverage and rejection counts.
 
 ## Output Files
 
-output/validated_mapping.csv
+### data/processed/validated_mapping.csv
+
 - movieId: positive integer, unique
 - tmdbId: positive integer, unique
 
-output/rejected_mapping.csv
+### data/processed/rejected_mapping.csv
+
 - movieId
 - tmdbId
 - reason
 
-output/mapping_report.json
+### data/processed/mapping_report.json
+
 - Total rows
 - Accepted rows
 - Rejected rows
@@ -37,29 +40,37 @@ output/mapping_report.json
 
 ## How to Run
 
-Place links.csv in the data folder.
+Place links.csv in `data/raw/ml-latest-small/`.
 
-Run:
+From the repository root, run:
 
-python3 scripts/export_movielens_mapping.py
+`python scripts/export_movielens_mapping.py`
 
 ## Run Tests
 
-python3 -m unittest discover -s tests -v
+`python -m unittest discover -s tests -p "test_movielens_mapping.py" -v`
 
-## Expected Results
+All 11 automated mapping tests passed, including regression tests for duplicate MovieLens IDs and TMDB collisions involving partially invalid rows.
 
-Total mappings: 9742
-Accepted mappings: 9732
-Rejected mappings: 10
-Coverage: 99.90%
+## Results
 
-The results should remain identical when the script
-is run again with the same input.
+| Metric | Result |
+|---|---:|
+| Total mappings | 9,742 |
+| Accepted mappings | 9,732 |
+| Rejected mappings | 10 |
+| Coverage | 99.90% |
+
+The results should remain identical when the script is run again with the same input.
+
+## Integration
+
+The validated mapping is used to associate MovieLens movies with TMDB identifiers during the CineLink Neo4j graph import.
 
 ## Dataset
 
 MovieLens Latest Small, GroupLens Research.
+
 https://grouplens.org/datasets/movielens/
 
-Raw datasets should not be committed to GitHub.
+Raw datasets and generated mapping exports should not be committed to GitHub.

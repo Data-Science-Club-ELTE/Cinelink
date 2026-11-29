@@ -90,6 +90,34 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(len(accepted), 1)
         self.assertEqual(len(rejected), 2)
         self.assertTrue(all(r["reason"] == "duplicate_movie_id" for r in rejected))
+     
+    def test_duplicate_movie_id_with_missing_tmdb(self):
+        accepted, rejected, report, _ = self.run_export([
+            [1, 100, 10],
+            [1, 101, ""],
+            [2, 200, 20]
+        ])
+
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(accepted[0]["movieId"], "2")
+        self.assertEqual(len(rejected), 2)
+        self.assertEqual(
+            report["rejection_reasons"]["duplicate_movie_id"], 1
+        )
+
+    def test_tmdb_collision_with_invalid_movie_id(self):
+        accepted, rejected, report, _ = self.run_export([
+            [1, 100, 10],
+            ["abc", 101, 10],
+            [2, 200, 20]
+        ])
+
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(accepted[0]["movieId"], "2")
+        self.assertEqual(len(rejected), 2)
+        self.assertEqual(
+            report["rejection_reasons"]["tmdb_collision"], 1
+        )
 
     def test_empty_file(self):
         accepted, rejected, report, _ = self.run_export([])
