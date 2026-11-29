@@ -17,7 +17,7 @@ RATING_TYPES = {
 PAIR_COLUMNS = ["userId", "movieId"]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-INPUT_PATH = PROJECT_ROOT / "data" / "raw" / "ratings.csv"
+INPUT_PATH = PROJECT_ROOT / "data" / "raw" / "ml-latest-small" / "ratings.csv"
 OUTPUT_DIR = PROJECT_ROOT / "data" / "processed"
 TRAIN_PATH = OUTPUT_DIR / "train.csv"
 TEST_PATH = OUTPUT_DIR / "test.csv"

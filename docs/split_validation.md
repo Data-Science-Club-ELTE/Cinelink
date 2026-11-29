@@ -72,7 +72,7 @@ The split was generated and validated using the following software versions:
 - Pandas: 3.1.1
 - NumPy: 2.5.5
 
-Place the original `ratings.csv` from [MovieLens Latest Small](https://grouplens.org/datasets/movielens/latest/) in `data/raw/ratings.csv`.
+Place the original `ratings.csv` from [MovieLens Latest Small](https://grouplens.org/datasets/movielens/latest/) in `data/raw/ml-latest-small/ratings.csv`.
 
 If Pandas and NumPy are not already installed in the Python environment, install them using:
 
