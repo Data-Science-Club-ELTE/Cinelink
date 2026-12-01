@@ -119,9 +119,31 @@ function loadData() {
       tmdbId: movieMap.get(r.movieId)
     }))
 
-  const movies = [...movieMap].map(([movieId, tmdbId]) => ({
-    movieId, tmdbId
-  }))
+  const metadata = JSON.parse(
+    fs.readFileSync(
+      'data/processed/movie_metadata.json',
+      'utf8'
+    )
+  )
+
+  const movies = [...movieMap].map(([movieId, tmdbId]) => {
+    const movie = metadata[movieId]
+
+    if (!movie ||
+        typeof movie.title !== 'string' ||
+        !movie.title.trim() ||
+        !Array.isArray(movie.genres) ||
+        !movie.genres.every(g => typeof g === 'string' && g.trim())) {
+      throw new Error(`Invalid or missing metadata: ${movieId}`)
+    }
+
+    return {
+      movieId,
+      tmdbId,
+      title: movie.title,
+      genres: movie.genres
+    }
+  })
 
   return {
     movies,
@@ -162,12 +184,12 @@ async function main() {
   const session = driver.session()
 
   try {
-    await driver.verifyConnectivity()
-
     if (!/^bolt:\/\/(localhost|127\.0\.0\.1):\d+$/
       .test(process.env.NEO4J_URI || '')) {
       throw new Error('Only local database imports are allowed')
     }
+
+    await driver.verifyConnectivity()
 
     await session.run(`
       CREATE CONSTRAINT movie_id_unique IF NOT EXISTS
@@ -185,23 +207,80 @@ async function main() {
     `)
 
     await session.executeWrite(async tx => {
+      const expectedMovies = new Map(
+        data.movies.map(m => [m.tmdbId, m.movieId])
+      )
+
+      const existingMovies = await tx.run(`
+        MATCH (m:Movie)
+        RETURN m.id AS tmdbId,
+               m.movielensId AS movieId,
+               m.developmentSeed AS developmentSeed
+      `)
+
+      for (const record of existingMovies.records) {
+        const tmdbId = Number(record.get('tmdbId'))
+        const movieId = record.get('movieId')
+        const expectedId = expectedMovies.get(tmdbId)
+
+        if (expectedId !== undefined &&
+            record.get('developmentSeed') === true) {
+          throw new Error(`Development seed collision: ${tmdbId}`)
+        }
+
+        if (movieId !== null &&
+            Number(movieId) !== expectedId) {
+          throw new Error(`Conflicting movie mapping: ${tmdbId}`)
+        }
+      }
+
+      const expectedUsers = new Set(data.users)
+
+      const existingUsers = await tx.run(`
+        MATCH (u:MovieLensUser)
+        RETURN u.userId AS userId,
+               u:User AS websiteUser
+      `)
+
+      const foundUsers = new Set()
+
+      for (const record of existingUsers.records) {
+        const userId = Number(record.get('userId'))
+
+        if (!expectedUsers.has(userId) ||
+            foundUsers.has(userId) ||
+            record.get('websiteUser')) {
+          throw new Error(`Unexpected existing MovieLens user: ${userId}`)
+        }
+
+        foundUsers.add(userId)
+      }
+
       const existing = await tx.run(`
         MATCH (u:MovieLensUser)-[r:RATED]->(m)
         RETURN u.userId AS userId,
-               m.movielensId AS movieId
+               m.movielensId AS movieId,
+               m.id AS tmdbId,
+               m:Movie AS movieNode
       `)
 
-      const expected = new Set(
-        data.ratings.map(r => `${r.userId}:${r.movieId}`)
+      const expected = new Map(
+        data.ratings.map(r => [
+          `${r.userId}:${r.movieId}`, r
+        ])
       )
 
       const found = new Set()
 
       for (const record of existing.records) {
         const key = `${record.get('userId')}:${record.get('movieId')}`
+        const row = expected.get(key)
 
-        if (!expected.has(key) || found.has(key)) {
-          throw new Error('Unexpected existing V2 rating')
+        if (!row ||
+            found.has(key) ||
+            !record.get('movieNode') ||
+            Number(record.get('tmdbId')) !== row.tmdbId) {
+          throw new Error(`Unexpected existing V2 rating: ${key}`)
         }
 
         found.add(key)
@@ -210,17 +289,22 @@ async function main() {
       await batch(tx, `
         UNWIND $rows AS row
         MERGE (m:Movie {id: row.tmdbId})
-        ON CREATE SET m.title = 'MovieLens ' + toString(row.movieId),
-                      m.imageUrl = '/placeholder.svg',
-                      m.movielensImport = true
-        WITH m, row
-        WHERE coalesce(m.developmentSeed, false) = false
-          AND (m.movielensId IS NULL
-               OR m.movielensId = row.movieId)
+        ON CREATE SET
+          m.title = row.title,
+          m.imageUrl = '/placeholder.svg',
+          m.movielensImport = true
         SET m.movielensId = row.movieId
+        FOREACH (genre IN
+          CASE WHEN m.movielensImport = true
+               THEN row.genres ELSE [] END |
+          MERGE (g:Genre {name: genre})
+          MERGE (m)-[:IN_GENRE]->(g)
+        )
       `, data.movies.map(m => ({
         movieId: neo4j.int(m.movieId),
-        tmdbId: neo4j.int(m.tmdbId)
+        tmdbId: neo4j.int(m.tmdbId),
+        title: m.title,
+        genres: m.genres
       })))
 
       await batch(tx, `
@@ -249,7 +333,7 @@ async function main() {
       })))
 
       const result = await tx.run(`
-        MATCH (:MovieLensUser)-[r:RATED]->(:Movie)
+        MATCH (:MovieLensUser)-[r:RATED]->()
         RETURN count(r) AS total
       `)
 
@@ -257,6 +341,31 @@ async function main() {
 
       if (total !== data.ratings.length) {
         throw new Error('Imported rating count mismatch')
+      }
+
+      const mapped = await tx.run(`
+        MATCH (m:Movie)
+        WHERE m.movielensId IS NOT NULL
+        RETURN count(m) AS total
+      `)
+
+      if (
+        mapped.records[0].get('total').toNumber()
+        !== data.movies.length
+      ) {
+        throw new Error('Imported movie count mismatch')
+      }
+
+      const users = await tx.run(`
+        MATCH (u:MovieLensUser)
+        RETURN count(u) AS total
+      `)
+
+      if (
+        users.records[0].get('total').toNumber()
+        !== data.users.length
+      ) {
+        throw new Error('Imported user count mismatch')
       }
     })
 
