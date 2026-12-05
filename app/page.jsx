@@ -1,4 +1,4 @@
-﻿
+
 "use client"
 
 import { useState, useEffect, useRef } from "react"
@@ -283,6 +283,9 @@ export default function Home() {
     await fetchRecommendations()
   }
 
+  const catalogueActive =
+    recommendationInfo?.model === "catalogue_fallback"
+
   const graphActive =
     recommendationInfo?.model === "neo4j_graph_cf"
 
@@ -386,13 +389,13 @@ export default function Home() {
 
                 {graphActive
                   ? "Graph-based collaborative filtering"
-                  : "Training-data popularity baseline"}
+                  : catalogueActive ? "Catalogue-based fallback" : "Training-data popularity baseline"}
               </div>
 
               <p className="mt-2 text-sm text-muted-foreground">
                 {graphActive
                   ? "Recommended using shared movie preferences between you and MovieLens training users."
-                  : "Showing movies liked by MovieLens training users while your personal preference profile is being established."}
+                  : catalogueActive ? "No eligible training-data recommendations are available. Showing unseen movies from the local catalogue." : "Showing movies liked by MovieLens training users while your personal preference profile is being established."}
               </p>
 
               <div className="mt-4 flex flex-wrap gap-3 text-sm">
@@ -413,7 +416,7 @@ export default function Home() {
 
               {!graphActive && (
                 <p className="mt-4 text-sm">
-                  {recommendationInfo.fallbackReason ===
+                  {catalogueActive ? "Graph and training-popularity candidates are unavailable." : recommendationInfo.fallbackReason ===
                   "sign_in_required"
                     ? "Sign in and rate movies to receive personalized recommendations."
                     : recommendationInfo.fallbackReason ===

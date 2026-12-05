@@ -71,8 +71,28 @@ async function main() {
   assert.equal((await (await b('/api/bookmarks')).json()).bookmarkedIds.length,0)
   assert.equal((await a('/api/bookmarks',json('POST',{movieId:2147483647}))).status,404)
   console.log('PASS persisted ratings/bookmarks, isolation and missing-movie rejection')
+  const checkDriver = openDriver()
+  const checkSession = checkDriver.session()
+  let trainingUserCount
+
+  try {
+    const check = await checkSession.run(
+      'MATCH (u:MovieLensUser) RETURN count(u) AS total'
+    )
+    trainingUserCount = Number(check.records[0].get('total'))
+  } finally {
+    await checkSession.close()
+    await checkDriver.close()
+  }
+
   for (let i=0;i<2;i++) {
     const result=await (await a('/api/recommendations',json('POST',{userRatings:[]}))).json()
+    if (trainingUserCount === 0) {
+      assert.equal(result.model, 'catalogue_fallback')
+      assert.equal(result.personalized, false)
+      assert.equal(result.fallbackReason, 'no_training_candidates')
+    }
+
     assert.ok(result.recommendations.length>0)
     assert.ok(result.recommendations.every(m=>m.id!==movie.id))
   }
